@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Кликер-Рыбалка</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+        body { font-family: 'Comic Sans MS', 'Fredoka One', cursive; overflow: hidden; background: #87CEEB; }
+        #gameCanvas { display: block; cursor: pointer; }
+        #ui-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .ui-element { pointer-events: auto; }
+        #coin-display { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); background: linear-gradient(135deg, #FFD700, #FFA500); padding: 15px 30px; border-radius: 50px; font-size: 28px; font-weight: bold; color: #8B4513; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); border: 4px solid #8B4513; display: flex; align-items: center; gap: 10px; }
+        #stats-panel { position: absolute; top: 20px; right: 20px; background: rgba(255, 255, 255, 0.9); padding: 15px; border-radius: 15px; font-size: 16px; color: #333; border: 3px solid #8B4513; min-width: 200px; }
+        #stats-panel h3 { margin-bottom: 10px; color: #8B4513; font-size: 20px; }
+        .stat-row { display: flex; justify-content: space-between; margin: 5px 0; }
+        #bottom-ui { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 20px; }
+        .ui-button { width: 80px; height: 80px; border-radius: 50%; border: 4px solid #8B4513; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; display: flex; align-items: center; justify-content: center; font-size: 36px; background: white; box-shadow: 0 4px 8px rgba(0,0,0,0.3); }
+        .ui-button:hover { transform: scale(1.1); box-shadow: 0 6px 12px rgba(0,0,0,0.4); }
+        .ui-button:active { transform: scale(0.95); }
+        #shop-btn { background: linear-gradient(135deg, #90EE90, #32CD32); }
+        #fish-btn { background: linear-gradient(135deg, #87CEEB, #4682B4); }
+        #arrow-btn { background: linear-gradient(135deg, #FFB6C1, #FF69B4); }
+        #shop-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; pointer-events: auto; }
+        #shop-content { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: linear-gradient(135deg, #FFF8DC, #FFE4B5); padding: 30px; border-radius: 20px; border: 5px solid #8B4513; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; }
+        #shop-content h2 { text-align: center; color: #8B4513; margin-bottom: 20px; font-size: 32px; }
+        .upgrade-section { margin-bottom: 25px; }
+        .upgrade-section h3 { color: #8B4513; margin-bottom: 10px; font-size: 22px; }
+        .upgrade-item { background: white; padding: 15px; border-radius: 10px; margin: 10px 0; border: 2px solid #DEB887; display: flex; justify-content: space-between; align-items: center; }
+        .buy-btn { background: linear-gradient(135deg, #90EE90, #32CD32); border: 3px solid #228B22; padding: 10px 20px; border-radius: 20px; cursor: pointer; font-weight: bold; color: #228B22; font-size: 16px; transition: all 0.2s; }
+        .buy-btn:hover:not(:disabled) { transform: scale(1.05); box-shadow: 0 4px 8px rgba(0,0,0,0.3); }
+        .buy-btn:disabled { background: #ccc; border-color: #999; color: #666; cursor: not-allowed; }
+        #close-shop { position: absolute; top: 10px; right: 15px; font-size: 30px; cursor: pointer; color: #8B4513; background: none; border: none; }
+        #floating-text-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+        .floating-text { position: absolute; font-weight: bold; font-size: 24px; animation: floatUp 1.5s ease-out forwards; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+        @keyframes floatUp { 0% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-100px) scale(1.2); } }
+        .rarity-common { color: #FFA500; }
+        .rarity-rare { color: #4169E1; }
+        .rarity-epic { color: #9370DB; }
+        .rarity-legendary { background: linear-gradient(45deg, #FF0000, #FF7F00, #FFFF00, #00FF00, #0000FF, #4B0082, #9400D3); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    <div id="ui-overlay">
+        <div id="coin-display" class="ui-element"><div id="coin-icon">💰</div><span id="coin-count">0</span></div>
+        <div id="stats-panel" class="ui-element">
+            <h3>📊 Статистика</h3>
+            <div class="stat-row"><span>🟠 Обычные:</span><span id="common-count">0</span></div>
+            <div class="stat-row"><span>🔵 Редкие:</span><span id="rare-count">0</span></div>
+            <div class="stat-row"><span>🟣 Эпические:</span><span id="epic-count">0</span></div>
+            <div class="stat-row"><span>👑 Легендарные:</span><span id="legendary-count">0</span></div>
+            <div class="stat-row"><span>🎯 Кликов:</span><span id="click-count">0</span></div>
+        </div>
+        <div id="bottom-ui" class="ui-element">
+            <div class="ui-button" id="fish-btn">🐟</div>
+            <div class="ui-button" id="arrow-btn">➡️</div>
+            <div class="ui-button" id="shop-btn">🏪</div>
+        </div>
+        <div id="floating-text-container"></div>
+    </div>
+    <div id="shop-modal">
+        <div id="shop-content">
+            <button id="close-shop">×</button>
+            <h2>🏪 Магазин</h2>
+            <div class="upgrade-section">
+                <h3>🎣 Удочка</h3>
+                <div class="upgrade-item">
+                    <div class="upgrade-info"><div class="upgrade-name">Скорость заброса</div><div class="upgrade-desc">Уменьшает время ожидания рыбы</div><div class="upgrade-level" id="rod-level">Уровень: 1</div></div>
+                    <button class="buy-btn" id="buy-rod" onclick="buyUpgrade('rod')">50 💰</button>
+                </div>
+            </div>
+            <div class="upgrade-section">
+                <h3>🪱 Приманка</h3>
+                <div class="upgrade-item">
+                    <div class="upgrade-info"><div class="upgrade-name">Шанс редких рыб</div><div class="upgrade-desc">Увеличивает вероятность поимки редких рыб</div><div class="upgrade-level" id="bait-level">Уровень: 1</div></div>
+                    <button class="buy-btn" id="buy-bait" onclick="buyUpgrade('bait')">100 💰</button>
+                </div>
+            </div>
+            <div class="upgrade-section">
+                <h3>🤖 Авто-рыбалка</h3>
+                <div class="upgrade-item">
+                    <div class="upgrade-info"><div class="upgrade-name">Автоматическая ловля</div><div class="upgrade-desc">Автоматически ловит рыбу каждые N секунд</div><div class="upgrade-level" id="auto-level">Уровень: 0</div></div>
+                    <button class="buy-btn" id="buy-auto" onclick="buyUpgrade('auto')">300 💰</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        const ASSETS = { bg: 'https://raw.githubusercontent.com/your-repo/main/lake_bg.png', fisherman: 'https://raw.githubusercontent.com/your-repo/main/fisherman.png', fishCommon: 'https://raw.githubusercontent.com/your-repo/main/fish_common.png', fishRare: 'https://raw.githubusercontent.com/your-repo/main/fish_rare.png', fishEpic: 'https://raw.githubusercontent.com/your-repo/main/fish_epic.png', fishLegendary: 'https://raw.githubusercontent.com/your-repo/main/fish_legendary.png', splash: 'https://raw.githubusercontent.com/your-repo/main/splash.png', uiButtons: 'https://raw.githubusercontent.com/your-repo/main/ui_buttons.png' };
+        const gameState = { coins: 0, clicks: 0, fishCaught: { common: 0, rare: 0, epic: 0, legendary: 0 }, upgrades: { rod: 1, bait: 1, auto: 0 }, lastSave: Date.now() };
+        const UPGRADES = {
+            rod: { baseCost: 50, maxLevel: 5, costs: [0, 50, 200, 500, 1500], speeds: [1.0, 1.2, 1.5, 2.0, 3.0] },
+            bait: { baseCost: 100, maxLevel: 4, costs: [0, 100, 400, 1000], bonuses: [{ rare: 0, epic: 0, legendary: 0 }, { rare: 5, epic: 0, legendary: 0 }, { rare: 10, epic: 3, legendary: 0 }, { rare: 15, epic: 7, legendary: 2 }] },
+            auto: { baseCost: 300, maxLevel: 3, costs: [0, 300, 800, 2000], intervals: [0, 5000, 3000, 1000] }
+        };
+        const canvas = document.getElementById('gameCanvas'), ctx = canvas.getContext('2d');
+        function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        resizeCanvas(); window.addEventListener('resize', resizeCanvas);
+        const images = {}; let imagesLoaded = 0;
+        for (const [key, url] of Object.entries(ASSETS)) { const img = new Image(); img.src = url; img.onload = () => { imagesLoaded++; }; img.onerror = () => { console.warn('Failed to load:', key); imagesLoaded++; }; images[key] = img; }
+        let splashes = [], fishes = [], bubbles = [], sunGlare = { angle: 0 }, fishermanBob = { angle: 0 }, isWaiting = false, autoFisherInterval = null;
+        for (let i = 0; i < 20; i++) { bubbles.push({ x: Math.random() * canvas.width, y: canvas.height + Math.random() * 100, size: 5 + Math.random() * 15, speed: 0.5 + Math.random() * 1.5, wobble: Math.random() * Math.PI * 2 }); }
+        function getFishRarity() { const baitBonus = UPGRADES.bait.bonuses[gameState.upgrades.bait - 1] || { rare: 0, epic: 0, legendary: 0 }; const legendaryChance = 0.03 + (baitBonus.legendary / 100); const epicChance = 0.12 + (baitBonus.epic / 100); const rareChance = 0.25 + (baitBonus.rare / 100); const rand = Math.random(); if (rand < legendaryChance) return 'legendary'; if (rand < legendaryChance + epicChance) return 'epic'; if (rand < legendaryChance + epicChance + rareChance) return 'rare'; return 'common'; }
+        function getFishReward(rarity) { return { common: 1, rare: 5, epic: 25, legendary: 100 }[rarity]; }
+        function getFishImage(rarity) { switch(rarity) { case 'rare': return images.fishRare; case 'epic': return images.fishEpic; case 'legendary': return images.fishLegendary; default: return images.fishCommon; } }
+        function createSplash(x, y) { splashes.push({ x, y, frame: 0, maxFrames: 20 }); }
+        function createFish(x, y, rarity) { fishes.push({ x, y, vx: (Math.random() - 0.5) * 10, vy: -15 - Math.random() * 5, gravity: 0.5, frame: 0, maxFrames: 60, rarity, reward: getFishReward(rarity), rotation: 0 }); }
+        function showFloatingText(x, y, text, rarity) { const container = document.getElementById('floating-text-container'); const el = document.createElement('div'); el.className = `floating-text rarity-${rarity}`; el.textContent = `+${text} 💰`; el.style.left = `${x}px`; el.style.top = `${y}px`; container.appendChild(el); setTimeout(() => el.remove(), 1500); }
+        canvas.addEventListener('click', (e) => { if (isWaiting) return; const rect = canvas.getBoundingClientRect(); const x = e.clientX - rect.left; const y = e.clientY - rect.top; if (y < canvas.height * 0.4) return; gameState.clicks++; createSplash(x, y); isWaiting = true; const speedMultiplier = UPGRADES.rod.speeds[gameState.upgrades.rod - 1] || 1.0; const delay = (1000 + Math.random() * 2000) / speedMultiplier; setTimeout(() => { const rarity = getFishRarity(); createFish(x, y, rarity); gameState.coins += getFishReward(rarity); gameState.fishCaught[rarity]++; showFloatingText(x, y - 100, getFishReward(rarity), rarity); updateUI(); saveGame(); isWaiting = false; }, delay); updateUI(); });
+        const shopModal = document.getElementById('shop-modal'); document.getElementById('shop-btn').addEventListener('click', () => { shopModal.style.display = 'block'; updateShopUI(); }); document.getElementById('close-shop').addEventListener('click', () => shopModal.style.display = 'none'); shopModal.addEventListener('click', (e) => { if (e.target === shopModal) shopModal.style.display = 'none'; });
+        function buyUpgrade(type) { const currentLevel = gameState.upgrades[type]; const maxLevel = UPGRADES[type].maxLevel; if (currentLevel >= maxLevel) return; const cost = UPGRADES[type].costs[currentLevel]; if (gameState.coins >= cost) { gameState.coins -= cost; gameState.upgrades[type]++; updateUI(); updateShopUI(); saveGame(); if (type === 'auto' && gameState.upgrades.auto > 0) startAutoFisher(); } }
+        function updateShopUI() { for (const type of ['rod', 'bait', 'auto']) { const level = gameState.upgrades[type]; const maxLevel = UPGRADES[type].maxLevel; const cost = level < maxLevel ? UPGRADES[type].costs[level] : 0; document.getElementById(`${type}-level`).textContent = level >= maxLevel ? 'МАКС УРОВЕНЬ' : `Уровень: ${level}`; const btn = document.getElementById(`buy-${type}`); if (level >= maxLevel) { btn.textContent = 'МАКС'; btn.disabled = true; } else { btn.textContent = `${cost} 💰`; btn.disabled = gameState.coins < cost; } } }
+        function updateUI() { document.getElementById('coin-count').textContent = gameState.coins; document.getElementById('common-count').textContent = gameState.fishCaught.common; document.getElementById('rare-count').textContent = gameState.fishCaught.rare; document.getElementById('epic-count').textContent = gameState.fishCaught.epic; document.getElementById('legendary-count').textContent = gameState.fishCaught.legendary; document.getElementById('click-count').textContent = gameState.clicks; }
+        function startAutoFisher() { if (autoFisherInterval) clearInterval(autoFisherInterval); const level = gameState.upgrades.auto; if (level === 0) return; const interval = UPGRADES.auto.intervals[level]; autoFisherInterval = setInterval(() => { if (!isWaiting) { const x = canvas.width * 0.3 + Math.random() * canvas.width * 0.4; const y = canvas.height * 0.6 + Math.random() * canvas.height * 0.3; createSplash(x, y); isWaiting = true; setTimeout(() => { const rarity = getFishRarity(); createFish(x, y, rarity); gameState.coins += getFishReward(rarity); gameState.fishCaught[rarity]++; showFloatingText(x, y - 100, getFishReward(rarity), rarity); updateUI(); saveGame(); isWaiting = false; }, 1000 + Math.random() * 1000); } }, interval); }
+        function saveGame() { gameState.lastSave = Date.now(); localStorage.setItem('fishingClickerSave', JSON.stringify(gameState)); }
+        function loadGame() { const saved = localStorage.getItem('fishingClickerSave'); if (saved) { const loaded = JSON.parse(saved); Object.assign(gameState, loaded); if (gameState.upgrades.auto > 0) startAutoFisher(); } updateUI(); }
+        function drawBackground() { const skyGradient = ctx.createLinearGradient(0, 0, 0, canvas.height * 0.4); skyGradient.addColorStop(0, '#87CEEB'); skyGradient.addColorStop(1, '#E0F6FF'); ctx.fillStyle = skyGradient; ctx.fillRect(0, 0, canvas.width, canvas.height * 0.4); const waterGradient = ctx.createLinearGradient(0, canvas.height * 0.4, 0, canvas.height); waterGradient.addColorStop(0, '#4682B4'); waterGradient.addColorStop(1, '#1E3A5F'); ctx.fillStyle = waterGradient; ctx.fillRect(0, canvas.height * 0.4, canvas.width, canvas.height * 0.6); const grassGradient = ctx.createLinearGradient(0, canvas.height * 0.35, 0, canvas.height * 0.45); grassGradient.addColorStop(0, '#228B22'); grassGradient.addColorStop(1, '#32CD32'); ctx.fillStyle = grassGradient; ctx.fillRect(0, canvas.height * 0.38, canvas.width, canvas.height * 0.1); ctx.fillStyle = 'rgba(255, 255, 255, 0.8)'; for (let i = 0; i < 5; i++) { const x = (Date.now() / 50 + i * 200) % (canvas.width + 200) - 100; const y = 50 + i * 30; ctx.beginPath(); ctx.arc(x, y, 30, 0, Math.PI * 2); ctx.arc(x + 25, y - 10, 35, 0, Math.PI * 2); ctx.arc(x + 50, y, 30, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = '#FFD700'; ctx.beginPath(); ctx.arc(canvas.width - 80, 60, 40, 0, Math.PI * 2); ctx.fill(); sunGlare.angle += 0.01; for (let i = 0; i < 8; i++) { const angle = sunGlare.angle + (i * Math.PI / 4); const rayLength = 60 + Math.sin(Date.now() / 200 + i) * 10; ctx.strokeStyle = `rgba(255, 215, 0, ${0.3 + Math.sin(Date.now() / 300 + i) * 0.2})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(canvas.width - 80 + Math.cos(angle) * 45, 60 + Math.sin(angle) * 45); ctx.lineTo(canvas.width - 80 + Math.cos(angle) * rayLength, 60 + Math.sin(angle) * rayLength); ctx.stroke(); } }
+        function drawBubbles() { ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'; bubbles.forEach(bubble => { bubble.y -= bubble.speed; bubble.x += Math.sin(bubble.wobble + Date.now() / 500) * 0.5; if (bubble.y < canvas.height * 0.4) { bubble.y = canvas.height + 10; bubble.x = Math.random() * canvas.width; } ctx.beginPath(); ctx.arc(bubble.x, bubble.y, bubble.size, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'; ctx.beginPath(); ctx.arc(bubble.x - bubble.size * 0.3, bubble.y - bubble.size * 0.3, bubble.size * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'; }); }
+        function drawFisherman() { const x = canvas.width * 0.2, y = canvas.height * 0.5; fishermanBob.angle = Math.sin(Date.now() / 500) * 0.05; ctx.save(); ctx.translate(x, y); ctx.rotate(fishermanBob.angle); if (images.fisherman && images.fisherman.complete) { ctx.drawImage(images.fisherman, -60, -100, 120, 150); } else { ctx.fillStyle = '#FFD700'; ctx.fillRect(-30, -50, 60, 80); ctx.fillStyle = '#FFE4C4'; ctx.beginPath(); ctx.arc(0, -70, 25, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#228B22'; ctx.fillRect(-35, -90, 70, 15); ctx.fillRect(-20, -110, 40, 25); ctx.strokeStyle = '#8B4513'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(30, -30); ctx.lineTo(100, -80); ctx.stroke(); ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(100, -80); ctx.lineTo(100, canvas.height * 0.45); ctx.stroke(); } ctx.restore(); }
+        function drawSplashes() { splashes = splashes.filter(splash => splash.frame < splash.maxFrames); splashes.forEach(splash => { const progress = splash.frame / splash.maxFrames; const radius = 20 + progress * 30; const alpha = 1 - progress; ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.7})`; ctx.beginPath(); for (let i = 0; i < 8; i++) { const angle = (i / 8) * Math.PI * 2 + progress; const sx = splash.x + Math.cos(angle) * radius; const sy = splash.y + Math.sin(angle) * radius * 0.5; ctx.arc(sx, sy, 8 * (1 - progress), 0, Math.PI * 2); } ctx.fill(); splash.frame++; }); }
+        function drawFishes() { fishes = fishes.filter(fish => fish.frame < fish.maxFrames); fishes.forEach(fish => { fish.vy += fish.gravity; fish.x += fish.vx; fish.y += fish.vy; fish.rotation = Math.atan2(fish.vy, fish.vx); ctx.save(); ctx.translate(fish.x, fish.y); ctx.rotate(fish.rotation); const img = getFishImage(fish.rarity); if (img && img.complete) { ctx.drawImage(img, -40, -30, 80, 60); } else { const colors = { common: '#FFA500', rare: '#4169E1', epic: '#9370DB', legendary: '#FF1493' }; ctx.fillStyle = colors[fish.rarity]; ctx.beginPath(); ctx.ellipse(0, 0, 40, 25, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.moveTo(-35, 0); ctx.lineTo(-55, -15); ctx.lineTo(-55, 15); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(25, -8, 8, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'black'; ctx.beginPath(); ctx.arc(27, -8, 4, 0, Math.PI * 2); ctx.fill(); if (fish.rarity === 'legendary') { ctx.fillStyle = '#FFD700'; ctx.beginPath(); ctx.moveTo(-10, -25); ctx.lineTo(-5, -40); ctx.lineTo(0, -25); ctx.lineTo(5, -40); ctx.lineTo(10, -25); ctx.lineTo(15, -40); ctx.lineTo(20, -25); ctx.closePath(); ctx.fill(); } } ctx.restore(); fish.frame++; }); }
+        function gameLoop() { ctx.clearRect(0, 0, canvas.width, canvas.height); drawBackground(); drawBubbles(); drawFisherman(); drawSplashes(); drawFishes(); requestAnimationFrame(gameLoop); }
+        loadGame(); gameLoop(); setInterval(saveGame, 30000); console.log('🎣 Fishing Clicker Game Loaded!');
+    </script>
+</body>
+</html>
